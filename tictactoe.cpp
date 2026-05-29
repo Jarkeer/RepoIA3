@@ -1,0 +1,347 @@
+// tic-tac-toe 
+#include <cassert>
+#include <cstring>
+#include <iostream>
+#include <sstream>
+#include <vector>
+#include <array>
+#include <cstdlib>
+#include <ctime>
+
+using namespace std;
+
+// thrown when set() encounters an illegal input
+struct InputException { };
+
+class State
+{
+public:
+
+  // players  
+  enum Players { P2 = -1, P1 = 1 };
+  // edge length
+  static const int  N = 3;
+  // number of squares
+  static const int  SIZE = N*N;
+  // how pieces are displayed ... see below
+  // P1, empty, P2
+  static const array<char, 3> DISP;
+
+  // initialize empty board
+  // P1 to move
+  State()
+  {
+    sq = { {} };
+    to_move = P1;
+    filled = 0;
+  }
+
+  // return true if board is full
+  bool full() const
+  {
+    return filled >= SIZE;
+  }
+  
+  // initialize state from string (P1 to move)
+  // throw InputExceptiuon when you encounter
+  // an error in s
+  void set(const string & s)
+  {
+    // create input stream from string, now you can use >>, etc.
+    // like for cin
+    istringstream is(s);
+    char c;
+
+    to_move = P1;
+    filled = 0;
+
+    for (int y=0; y < N; ++y) {
+      for (int x=0; x < N; ++x) {
+        is >> c;
+        if (!is) {
+          throw InputException();
+        }
+        if (c == DISP[1+P1])
+        { 
+            sq[y][x] = P1; ++filled; 
+        }
+        else if (c == DISP[1+P2]) 
+        {
+            sq[y][x] = P2; ++filled; 
+        }
+        else
+        {
+            sq[y][x] = 0;
+        }
+      }
+    }
+    is >> c;
+    if (is) {
+      // trailing character(s)
+      throw InputException();
+    }
+  }
+  
+  // print state to cout
+  // format:
+  //
+  //  xox
+  //  o-x
+  //  xxo
+  //  x (8)
+  //
+  // last line: player to move, number of filled squares
+  // followed by new-line
+  void print() const
+  {
+    cout << "\n====== TIC TAC TOE ======\n";
+    cout << "  0 1 2\n"; // encabezado de columnas
+    for (int y=0; y < N; ++y) {
+      cout << y << " "; 
+      for (int x=0; x < N; ++x) {
+        cout << DISP[sq[y][x] + 1];
+        if (x < N-1) cout << "|"; // separador entre celdas
+      }
+      cout << "\n";
+      if (y < N-1) cout << "  -----\n"; // separador entre filas
+    }
+    cout << "=========================\n";
+    cout << "Turno: " << DISP[to_move + 1]
+         << "  (Casillas usadas: " << filled << ")\n\n";
+  }
+  
+
+  // make move (x, y) for player to_move
+  // and return true iff move is legal
+  // pre-condition: x, y within range
+  bool make_move(int x, int y)
+  {
+    assert(x >= 0 && x < N && y >= 0 && y < N);
+    auto &c = sq[y][x];
+    if (c) {
+      return false; // already occupied
+    }
+    
+    c = to_move;
+    to_move = - to_move;
+    ++filled;
+    return true;
+  }
+
+  // return player to move
+  int get_to_move() const
+  {
+    return to_move;
+  }
+  
+  int check_winner() const
+  {
+    // Revisar filas: si los 3 valores son iguales y no son 0, hay ganador
+    for (int y = 0; y < N; ++y) {
+      if (sq[y][0] != 0 && sq[y][0] == sq[y][1] && sq[y][1] == sq[y][2])
+        return sq[y][0];
+    }
+
+    // Revisar columnas: mismo concepto pero en vertical
+    for (int x = 0; x < N; ++x) {
+      if (sq[0][x] != 0 && sq[0][x] == sq[1][x] && sq[1][x] == sq[2][x])
+        return sq[0][x];
+    }
+
+    // Diagonal principal: de arriba-izquierda a abajo-derecha
+    if (sq[0][0] != 0 && sq[0][0] == sq[1][1] && sq[1][1] == sq[2][2])
+      return sq[0][0];
+
+    // Diagonal secundaria: de arriba-derecha a abajo-izquierda
+    if (sq[0][2] != 0 && sq[0][2] == sq[1][1] && sq[1][1] == sq[2][0])
+      return sq[0][2];
+
+    
+    return 0;
+  }
+
+  
+  signed char get_sq(int x, int y) const { return sq[y][x]; }
+
+private:
+
+  // P1 or P2 to move  
+  int to_move;
+
+  // squares (2d array)
+  // stores P1,0,P2 values
+  // bounds are checked in debug mode
+  // and sq[y][x] = 0 works
+  array<array<signed char, N>, N> sq;
+
+  // number of non-empty squares
+  int filled;           
+};
+
+// how pieces are displayed ...
+// P1, empty, P2
+const array<char, 3> State::DISP = {{ 'o', '-', 'x' }};
+
+//Jugador Aleatorio 
+//Junta todas las casillas vacías, elige una al azar y hace la jugada
+
+pair<int,int> random_player(const State& st)
+{
+  // Guardamos todas las posiciones vacias enn un vector
+  vector<pair<int,int>> empty_squares;
+  for(int y = 0; y < State::N; ++y) {
+    for(int x = 0; x < State::N; ++x) {
+      if(st.get_sq(x, y) == 0) {
+        empty_squares.emplace_back(x, y);
+      }
+    }
+  }
+  // Se elige una posición vacía al azar
+  int idx = rand() % empty_squares.size();
+  return empty_squares[idx];
+}
+
+// Jugador Humano
+// Se le solicita que agregue las coordenadas de su jugada por consola, y se valida la entrada
+pair<int,int> human_player(const State& st)
+{
+  int x, y;
+  while (true) {
+    cout << "Ingrese su movimiento (x y): ";
+    if(!(cin >> x >> y)) {
+      cout << "Entrada inválida. Por favor, ingrese dos enteros." << endl;
+      cin.clear(); 
+      cin.ignore(1000, '\n'); 
+      continue;
+    }
+    // Verificar que las coordenadas estén dentro del tablero
+     if (x < 0 || x >= State::N || y < 0 || y >= State::N) {
+      cout << "Fuera del rango. Use valores entre 0 y " << State::N-1 << ".\n";
+      continue;
+    }
+
+    // Verificar que la casilla no este ocupada
+    if (st.get_sq(x, y) != 0) {
+      cout << "Esa casilla ya está ocupada. Elija otra.\n";
+      continue;
+    }
+    
+    return {x, y}; // Valido
+  }
+}
+   
+// Seleccion de Agente
+int select_agent(const string& name){
+  int option;
+  cout << "Selecciona un agente " << name << ":\n";
+  cout << "  1 - Jugador Humano\n";
+  cout << "  2 - Jugador Aleatorio\n";
+  cout << "Elige (1 or 2): ";
+  while (!(cin >> option) || (option != 1 && option != 2)) {
+    cin.clear();
+    cin.ignore(1000, '\n');
+    cout << "Opción inválida. Elige 1 o 2: ";
+  }
+  return option;
+}
+
+int main()
+{
+  srand(time(0)); // Semilla para el jugador aleatorio
+
+  cout << "=== TIC TAC TOE ===\n";
+
+  int p1_option = select_agent("P1 (X)");
+  int p2_option = select_agent("P2 (O)");
+
+  State st;
+  st.print();
+
+  //Ciclo Principal
+
+  while (!st.full())
+  {
+    pair<int,int> move;
+    
+    int turn = st.get_to_move();
+    int current_agent = (turn == State::P1) ? p1_option : p2_option;
+
+    if(current_agent == 1) {
+      move = human_player(st);
+    } else {
+      move = random_player(st);
+      cout << "Jugador aleatorio escogio: " << move.first << " " << move.second << "\n";
+    }
+    
+    st.make_move(move.first, move.second); //Aplcar el movimientp
+    st.print(); //imprimir el movimiento
+    
+    // Verificar si el ultimo movimiento es un ganador
+    int winner = st.check_winner();
+    if (winner != 0) {
+      cout << "¡Jugador " << State::DISP[winner + 1] << " gana!\n";
+      return 0;
+    }
+  }
+  cout << "Empate, el tablero está lleno.\n";
+  return 0;
+
+
+  /*std::vector<string> boards
+  {
+    "--- \
+     --- \
+     ---", // x draws with (0,0)
+
+    "--- \
+     -o- \
+     ---", // x draws with (0,0)
+
+    "--- \
+     --o \
+     ---", // x draws with (0,1)
+
+    "-oo \
+     ooo \
+     ooo", // a player already won
+  
+    "xox \
+     oxo \
+     oxo", // draw
+
+    "--o \
+     -oo \
+     ---", // x loses
+
+    "oxo \
+     xx- \
+     oox", // x wins with (2,1)
+
+    "-xo \
+     oox \
+     xoo", // x draws with (0,0)
+
+    "--- \
+     -x- \
+     ---"  // x wins with (0,0)
+  };
+
+  for (const string & s : boards) {
+    // construct state from string
+    // also catch exception and print
+    // error message
+    try {
+      State st;
+      st.set(s);
+      cout<<"Before move"<<endl;
+      st.print();
+      cout<<"After move. Status: "<<st.make_move(0,0)<<endl;
+      st.print();
+      cout<<"==============================="<<endl;
+      cout << endl;
+    }
+    catch (InputException & e) {
+      cerr << "corrupt input: " << s << endl;
+    }
+  }*/
+}
