@@ -7,6 +7,7 @@
 #include <array>
 #include <cstdlib>
 #include <ctime>
+#include <climits>
 
 using namespace std;
 
@@ -127,6 +128,14 @@ public:
     ++filled;
     return true;
   }
+  // Deshace un movimiento para que negamax pueda explorar sin copiar el tablero
+  void undo_move(int x, int y)
+  {
+    sq[y][x] = 0;
+    to_move = -to_move; 
+    --filled;
+  }
+
 
   // return player to move
   int get_to_move() const
@@ -230,24 +239,73 @@ pair<int,int> human_player(const State& st)
   }
 }
    
+  //NEGAMAX
+  int negamax(State& st, int depth)
+{
+  int winner = st.check_winner();
+
+  // Si hay ganador, perdió el jugador que tiene el turno ahora
+  if (winner != 0) return depth - 10;
+  if (st.full()) return 0; // empate
+
+  int best = INT_MIN;
+  for (int y = 0; y < State::N; ++y) {
+    for (int x = 0; x < State::N; ++x) {
+      if (st.get_sq(x, y) == 0) {
+        st.make_move(x, y);
+        // Negamos el resultado, lo bueno para el oponente es malo para nosotros
+        int score = -negamax(st, depth + 1);
+        st.undo_move(x, y);
+        best = max(best, score);
+      }
+    }
+  }
+  return best;
+}
+
+// Agente Negamax
+pair<int,int> negamax_agent(State& st)
+{
+  int best_score = INT_MIN;
+  pair<int,int> best_move = {-1, -1};
+
+  for (int y = 0; y < State::N; ++y) {
+    for (int x = 0; x < State::N; ++x) {
+      if (st.get_sq(x, y) == 0) {
+        st.make_move(x, y);
+        // Negamos porque negamax devuelve el valor para quien acaba de mover
+        int score = -negamax(st, 0);
+        st.undo_move(x, y);
+        if (score > best_score) {
+          best_score = score;
+          best_move = {x, y};
+        }
+      }
+    }
+  }
+  return best_move;
+}
+
+
 // Seleccion de Agente
 int select_agent(const string& name){
   int option;
-  cout << "Selecciona un agente " << name << ":\n";
+  cout << "Selecciona un agente para " << name << ":\n";
   cout << "  1 - Jugador Humano\n";
   cout << "  2 - Jugador Aleatorio\n";
-  cout << "Elige (1 or 2): ";
-  while (!(cin >> option) || (option != 1 && option != 2)) {
+  cout << "  3 - Agente Negamax\n";
+  cout << "Elige (1-3): ";
+  while (!(cin >> option) || option < 1 || option > 3) {
     cin.clear();
     cin.ignore(1000, '\n');
-    cout << "Opción inválida. Elige 1 o 2: ";
+    cout << "Opción inválida. Elige 1, 2 o 3: ";
   }
   return option;
 }
 
 int main()
 {
-  srand(time(0)); // Semilla para el jugador aleatorio
+ srand(time(0)); // Semilla para el jugador aleatorio
 
   cout << "=== TIC TAC TOE ===\n";
 
@@ -257,36 +315,39 @@ int main()
   State st;
   st.print();
 
-  //Ciclo Principal
-
   while (!st.full())
   {
     pair<int,int> move;
-    
+
     int turn = st.get_to_move();
     int current_agent = (turn == State::P1) ? p1_option : p2_option;
 
-    if(current_agent == 1) {
+    if (current_agent == 1) {
       move = human_player(st);
-    } else {
+
+    } else if (current_agent == 2) {
       move = random_player(st);
-      cout << "Jugador aleatorio escogio: " << move.first << " " << move.second << "\n";
+      cout << "Jugador aleatorio escogió: " << move.first << " " << move.second << "\n";
+
+    } else {
+      // Negamax piensa todos los movimientos posibles antes de elegir
+      move = negamax_agent(st);
+      cout << "Agente Negamax escogió: " << move.first << " " << move.second << "\n";
     }
-    
-    st.make_move(move.first, move.second); //Aplcar el movimientp
-    st.print(); //imprimir el movimiento
-    
-    // Verificar si el ultimo movimiento es un ganador
+
+    st.make_move(move.first, move.second); 
+    st.print();                            
+
+    // Verificar si el ultimo movimiento generó un ganador
     int winner = st.check_winner();
     if (winner != 0) {
       cout << "¡Jugador " << State::DISP[winner + 1] << " gana!\n";
       return 0;
     }
   }
+
   cout << "Empate, el tablero está lleno.\n";
   return 0;
-
-
   /*std::vector<string> boards
   {
     "--- \
