@@ -238,7 +238,88 @@ pair<int,int> human_player(const State& st)
     return {x, y}; // Valido
   }
 }
-   
+
+//MINIMAX
+int minimax(State& st, int depth, bool is_maximizing){
+
+  int winner = st.check_winner();
+
+  if (winner == State::P1) return 10 - depth; 
+  if (winner == State::P2) return depth - 10; 
+  if (st.full()) return 0;
+
+  if(is_maximizing){
+    // Turno de P1
+    int best_score = INT_MIN;
+    for(int y = 0; y < State::N; ++y) {
+      for(int x = 0; x < State::N; ++x) {
+        if(st.get_sq(x, y) == 0) {
+          st.make_move(x, y);
+          int score = minimax(st, depth + 1, false);
+          st.undo_move(x, y);
+          best_score = max(score, best_score);
+        }
+      }
+    }
+    return best_score;
+    
+  }else{
+    // Turno de P2
+    int best_score = INT_MAX;
+    for(int y = 0; y < State::N; ++y) {
+      for(int x = 0; x < State::N; ++x) {
+        if(st.get_sq(x, y) == 0) {
+          st.make_move(x, y);
+          int score = minimax(st, depth + 1, true);
+          st.undo_move(x, y);
+          best_score = min(score, best_score);
+        }
+      }
+    }
+    return best_score;
+  }
+}
+
+//Agente Minimax
+pair<int,int> minimax_agent(State& st){
+  int best_score = INT_MIN;
+  pair<int,int> best_move = {-1, -1};
+  int player = st.get_to_move();
+
+  if(player == State::P1){
+    best_score = INT_MIN;
+    for(int y = 0; y < State::N; ++y) {
+      for(int x = 0; x < State::N; ++x) {
+        if(st.get_sq(x, y) == 0) {
+          st.make_move(x, y);
+          int score = minimax(st, 0, false);
+          st.undo_move(x, y);
+          if(score > best_score){
+            best_score = score;
+            best_move = {x, y};
+          }
+        }
+      }
+    }
+  }else{
+      best_score = INT_MAX;
+      for(int y = 0; y < State::N; ++y) {
+        for(int x = 0; x < State::N; ++x) {
+          if(st.get_sq(x, y) == 0) {
+            st.make_move(x, y);
+            int score = minimax(st, 0, true);
+            st.undo_move(x, y);
+            if(score < best_score){
+              best_score = score;
+              best_move = {x, y};
+            }
+          }
+        }
+    }
+  }
+  return best_move;
+}
+
   //NEGAMAX
   int negamax(State& st, int depth)
 {
@@ -286,6 +367,86 @@ pair<int,int> negamax_agent(State& st)
   return best_move;
 }
 
+//ALPHABETA
+int alphabeta(State& st, int depth, int alpha, int beta, bool maximizing){
+  int winner = st.check_winner();
+
+  if (winner == State::P1) return 10 - depth; 
+  if (winner == State::P2) return depth - 10; 
+  if (st.full()) return 0;
+
+  if(maximizing){
+    //Tueno de P1
+    int best_score = INT_MIN;
+    for(int y = 0; y < State::N; ++y) {
+      for(int x = 0; x < State::N; ++x) {
+        if(st.get_sq(x, y) == 0) {
+          st.make_move(x, y);
+          int score = alphabeta(st, depth + 1, alpha, beta, false);
+          st.undo_move(x, y);
+          best_score = max(score, best_score);
+          alpha = max(alpha, score);
+          if(beta <= alpha) goto done_max; // P1 no va a elegir este camino, cortamos
+        }
+      }
+    }
+    done_max:
+    return best_score;
+  }else{
+    int best = INT_MAX;
+    for (int y = 0; y < State::N; ++y) {
+      for (int x = 0; x < State::N; ++x) {
+        if (st.get_sq(x, y) == 0) {
+          st.make_move(x, y);
+          int score = alphabeta(st, depth + 1, alpha, beta, true);
+          st.undo_move(x, y);
+          best = min(best, score);
+          beta = min(beta, best); // actualizamos lo mejor que P2 puede garantizar
+          // Si beta <= alpha, P1 nunca va a elegir este camino, cortamos
+          if (beta <= alpha) goto done_min;
+        }
+      }
+    }
+    done_min:
+    return best;
+  }
+}
+
+//Agente AlphaBeta
+pair<int,int> alphabeta_agent(State& st){
+  int best_score = INT_MIN;
+  pair<int,int> best_move = {-1, -1};
+  int player = st.get_to_move();
+
+  //Iniciamos alpha en el peor caso para P1
+   if (player == State::P1) {
+    best_score = INT_MIN;
+    for (int y = 0; y < State::N; ++y) {
+      for (int x = 0; x < State::N; ++x) {
+        if (st.get_sq(x, y) == 0) {
+          st.make_move(x, y);
+          int score = alphabeta(st, 0, INT_MIN, INT_MAX, false);
+          st.undo_move(x, y);
+          if (score > best_score) { best_score = score; best_move = {x, y}; }
+        }
+      }
+    }
+  } else {
+    best_score = INT_MAX;
+    for (int y = 0; y < State::N; ++y) {
+      for (int x = 0; x < State::N; ++x) {
+        if (st.get_sq(x, y) == 0) {
+          st.make_move(x, y);
+          int score = alphabeta(st, 0, INT_MIN, INT_MAX, true);
+          st.undo_move(x, y);
+          if (score < best_score) { best_score = score; best_move = {x, y}; }
+        }
+      }
+    }
+  }
+  return best_move;
+}
+
 
 // Seleccion de Agente
 int select_agent(const string& name){
@@ -293,19 +454,22 @@ int select_agent(const string& name){
   cout << "Selecciona un agente para " << name << ":\n";
   cout << "  1 - Jugador Humano\n";
   cout << "  2 - Jugador Aleatorio\n";
-  cout << "  3 - Agente Negamax\n";
-  cout << "Elige (1-3): ";
-  while (!(cin >> option) || option < 1 || option > 3) {
+  cout << "  3 - Agente Minimax\n";
+  cout << "  4 - Agente Negamax\n";
+  cout << "  5 - Agente AlphaBeta\n";
+  cout << "Elige (1-5): ";
+  while (!(cin >> option) || option < 1 || option > 5) {
     cin.clear();
     cin.ignore(1000, '\n');
-    cout << "Opción inválida. Elige 1, 2 o 3: ";
+    cout << "Opción inválida. Elige entre 1 y 5: ";
   }
   return option;
 }
 
+
 int main()
 {
- srand(time(0)); // Semilla para el jugador aleatorio
+  srand(time(0)); // Semilla para el jugador aleatorio
 
   cout << "=== TIC TAC TOE ===\n";
 
@@ -329,16 +493,26 @@ int main()
       move = random_player(st);
       cout << "Jugador aleatorio escogió: " << move.first << " " << move.second << "\n";
 
-    } else {
-      // Negamax piensa todos los movimientos posibles antes de elegir
+    } else if (current_agent == 3) {
+      // Minimax prueba todos los caminos posibles
+      move = minimax_agent(st);
+      cout << "Agente Minimax escogió: " << move.first << " " << move.second << "\n";
+
+    } else if (current_agent == 4) {
+      // Negamax hace lo mismo que minimax pero con código más simple
       move = negamax_agent(st);
       cout << "Agente Negamax escogió: " << move.first << " " << move.second << "\n";
+
+    } else {
+      // AlphaBeta hace lo mismo que minimax pero más rápido saltándose ramas inútiles
+      move = alphabeta_agent(st);
+      cout << "Agente AlphaBeta escogió: " << move.first << " " << move.second << "\n";
     }
 
     st.make_move(move.first, move.second); 
     st.print();                            
 
-    // Verificar si el ultimo movimiento generó un ganador
+    // Verificar si el último movimiento generó un ganador
     int winner = st.check_winner();
     if (winner != 0) {
       cout << "¡Jugador " << State::DISP[winner + 1] << " gana!\n";
